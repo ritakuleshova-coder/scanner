@@ -275,7 +275,7 @@
 </div>
 
 <script>
-const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw1rjeberffv9J--EkvyR1qp4HnqJsZ5UzNRaGW8qlIxheXbaeORqSWTmQDjhp8i_PrPA/exec";
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxk7LckJC6AcuexwtpbM53W6LR52sv5_cDuxLdRysE8jTaUddjE9T0JvFgIsswdnrai/exec";
 
 let lastScanned = null;
 let cooldown = false;
@@ -326,33 +326,38 @@ function onScan(decodedText) {
     url = SCRIPT_URL + '?id=' + decodedText;
   }
 
-  showResult('loading', '⏳', 'Проверяю...', url);
+  showResult('loading', '⏳', 'Проверяю...', '');
 
-  fetch(url)
-    .then(r => r.json())
-    .then(data => {
-      setStatus(true);
-      if (data.status === 'ok') {
-        checkedCount++;
-        updateCounter();
-        const time = new Date().toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit'});
-        showResult('success', '✅', data.name, 'Отмечен · ' + time);
-      } else if (data.status === 'already') {
-        showResult('warning', '⚠️', data.name, 'Уже был отмечен ранее');
-      } else {
-        showResult('error', '❌', 'Гость не найден', 'Проверь бейджик');
-      }
-    })
-    .catch(() => {
-      setStatus(false);
-      showResult('error', '📡', 'Нет связи', 'Проверь интернет и попробуй ещё раз');
-    })
-    .finally(() => {
-      setTimeout(() => {
-        cooldown = false;
-        lastScanned = null;
-      }, 2500);
-    });
+  const callbackName = 'cb_' + Date.now();
+  const script = document.createElement('script');
+  const timer = setTimeout(() => {
+    setStatus(false);
+    showResult('error', '📡', 'Нет связи', 'Проверь интернет и попробуй ещё раз');
+    delete window[callbackName];
+    script.remove();
+    setTimeout(() => { cooldown = false; lastScanned = null; }, 2500);
+  }, 8000);
+
+  window[callbackName] = function(data) {
+    clearTimeout(timer);
+    setStatus(true);
+    if (data.status === 'ok') {
+      checkedCount++;
+      updateCounter();
+      const time = new Date().toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit'});
+      showResult('success', '✅', data.name, 'Отмечен · ' + time);
+    } else if (data.status === 'already') {
+      showResult('warning', '⚠️', data.name, 'Уже был отмечен ранее');
+    } else {
+      showResult('error', '❌', 'Гость не найден', 'Проверь бейджик');
+    }
+    delete window[callbackName];
+    script.remove();
+    setTimeout(() => { cooldown = false; lastScanned = null; }, 2500);
+  };
+
+  script.src = url + '&callback=' + callbackName;
+  document.body.appendChild(script);
 }
 
 const html5QrCode = new Html5Qrcode("reader");
