@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Сканер гостей</title>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: #0f0f0f;
+    color: #fff;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  header {
+    width: 100%;
+    max-width: 420px;
+    padding: 16px 20px 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  header h1 {
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.3px;
+  }
+
+  .status-dot {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: #888;
+  }
+
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #4ade80;
+    animation: pulse 2s infinite;
+  }
+
+  .dot.offline { background: #f87171; animation: none; }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  .camera-wrap {
+    width: 100%;
+    max-width: 420px;
+    padding: 0 20px;
+    position: relative;
+  }
+
+  #reader {
+    width: 100%;
+    border-radius: 16px;
+    overflow: hidden;
+    background: #1a1a1a;
+    aspect-ratio: 1;
+  }
+
+  #reader video {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover;
+  }
+
+  #reader img { display: none !important; }
+
+  .scan-overlay {
+    position: absolute;
+    inset: 0;
+    margin: 20px;
+    pointer-events: none;
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .scan-frame {
+    width: 56%;
+    aspect-ratio: 1;
+    position: relative;
+  }
+
+  .scan-frame::before, .scan-frame::after,
+  .scan-frame span::before, .scan-frame span::after {
+    content: '';
+    position: absolute;
+    width: 22px;
+    height: 22px;
+    border-color: #fff;
+    border-style: solid;
+  }
+
+  .scan-frame::before { top: 0; left: 0; border-width: 2px 0 0 2px; border-radius: 3px 0 0 0; }
+  .scan-frame::after  { top: 0; right: 0; border-width: 2px 2px 0 0; border-radius: 0 3px 0 0; }
+  .scan-frame span::before { bottom: 0; left: 0; border-width: 0 0 2px 2px; border-radius: 0 0 0 3px; }
+  .scan-frame span::after  { bottom: 0; right: 0; border-width: 0 2px 2px 0; border-radius: 0 0 3px 0; }
+
+  .scan-line {
+    position: absolute;
+    left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, rgba(255,100,100,0.8), transparent);
+    animation: scanline 2s ease-in-out infinite;
+    top: 0;
+  }
+
+  @keyframes scanline {
+    0%   { top: 0%; }
+    50%  { top: 100%; }
+    100% { top: 0%; }
+  }
+
+  .hint {
+    text-align: center;
+    font-size: 13px;
+    color: #555;
+    padding: 10px 20px 4px;
+    max-width: 420px;
+    width: 100%;
+  }
+
+  .result-area {
+    width: 100%;
+    max-width: 420px;
+    padding: 10px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1;
+    overflow-y: auto;
+  }
+
+  .result-card {
+    border-radius: 14px;
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    animation: slideIn 0.25s ease;
+  }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .result-card.success { background: #0d2b1a; border: 1px solid #166534; }
+  .result-card.warning { background: #2b1f0a; border: 1px solid #854d0e; }
+  .result-card.error   { background: #2b0d0d; border: 1px solid #991b1b; }
+  .result-card.loading { background: #1a1a1a; border: 1px solid #333; }
+
+  .result-icon {
+    font-size: 26px;
+    flex-shrink: 0;
+  }
+
+  .result-card.success .result-icon { color: #4ade80; }
+  .result-card.warning .result-icon { color: #facc15; }
+  .result-card.error   .result-icon { color: #f87171; }
+  .result-card.loading .result-icon { color: #555; }
+
+  .result-name {
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  .result-card.success .result-name { color: #bbf7d0; }
+  .result-card.warning .result-name { color: #fef08a; }
+  .result-card.error   .result-name { color: #fca5a5; }
+  .result-card.loading .result-name { color: #666; }
+
+  .result-sub {
+    font-size: 12px;
+    margin-top: 2px;
+    opacity: 0.7;
+  }
+
+  .result-card.success .result-sub { color: #86efac; }
+  .result-card.warning .result-sub { color: #fde047; }
+  .result-card.error   .result-sub { color: #f87171; }
+
+  .counter-bar {
+    width: 100%;
+    max-width: 420px;
+    padding: 10px 20px 24px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .counter-label {
+    font-size: 13px;
+    color: #555;
+    white-space: nowrap;
+  }
+
+  .progress-track {
+    flex: 1;
+    height: 4px;
+    background: #222;
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: #4ade80;
+    border-radius: 2px;
+    transition: width 0.4s ease;
+    width: 0%;
+  }
+
+  .counter-num {
+    font-size: 13px;
+    color: #4ade80;
+    font-weight: 600;
+    min-width: 40px;
+    text-align: right;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Сканер гостей</h1>
+  <div class="status-dot">
+    <div class="dot" id="dot"></div>
+    <span id="status-text">онлайн</span>
+  </div>
+</header>
+
+<div class="camera-wrap">
+  <div id="reader"></div>
+  <div class="scan-overlay">
+    <div class="scan-frame">
+      <span></span>
+      <div class="scan-line"></div>
+    </div>
+  </div>
+</div>
+
+<p class="hint">Наведи камеру на QR-код на бейджике</p>
+
+<div class="result-area" id="result-area">
+  <div class="result-card loading">
+    <div class="result-icon">⬜</div>
+    <div>
+      <div class="result-name">Ожидаю сканирования...</div>
+      <div class="result-sub">Результат появится здесь</div>
+    </div>
+  </div>
+</div>
+
+<div class="counter-bar">
+  <span class="counter-label">Отмечено</span>
+  <div class="progress-track"><div class="progress-fill" id="progress"></div></div>
+  <span class="counter-num" id="counter">0</span>
+</div>
+
+<script>
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw1rjeberffv9J--EkvyR1qp4HnqJsZ5UzNRaGW8qlIxheXbaeORqSWTmQDjhp8i_PrPA/exec";
+
+let lastScanned = null;
+let cooldown = false;
+let checkedCount = 0;
+let totalCount = 200;
+
+function updateCounter() {
+  document.getElementById('counter').textContent = checkedCount + ' / ' + totalCount;
+  document.getElementById('progress').style.width = Math.min(100, (checkedCount / totalCount) * 100) + '%';
+}
+
+function setStatus(online) {
+  const dot = document.getElementById('dot');
+  const txt = document.getElementById('status-text');
+  if (online) {
+    dot.className = 'dot';
+    txt.textContent = 'онлайн';
+  } else {
+    dot.className = 'dot offline';
+    txt.textContent = 'нет связи';
+  }
+}
+
+function showResult(type, icon, name, sub) {
+  const area = document.getElementById('result-area');
+  const card = document.createElement('div');
+  card.className = 'result-card ' + type;
+  card.innerHTML = `
+    <div class="result-icon">${icon}</div>
+    <div>
+      <div class="result-name">${name}</div>
+      <div class="result-sub">${sub}</div>
+    </div>
+  `;
+  area.innerHTML = '';
+  area.appendChild(card);
+}
+
+function onScan(decodedText) {
+  if (cooldown) return;
+  if (decodedText === lastScanned) return;
+
+  lastScanned = decodedText;
+  cooldown = true;
+
+  let url = decodedText;
+  if (!url.startsWith('http')) {
+    url = SCRIPT_URL + '?id=' + decodedText;
+  }
+
+  showResult('loading', '⏳', 'Проверяю...', url);
+
+  fetch(url)
+    .then(r => r.json())
+    .then(data => {
+      setStatus(true);
+      if (data.status === 'ok') {
+        checkedCount++;
+        updateCounter();
+        const time = new Date().toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit'});
+        showResult('success', '✅', data.name, 'Отмечен · ' + time);
+      } else if (data.status === 'already') {
+        showResult('warning', '⚠️', data.name, 'Уже был отмечен ранее');
+      } else {
+        showResult('error', '❌', 'Гость не найден', 'Проверь бейджик');
+      }
+    })
+    .catch(() => {
+      setStatus(false);
+      showResult('error', '📡', 'Нет связи', 'Проверь интернет и попробуй ещё раз');
+    })
+    .finally(() => {
+      setTimeout(() => {
+        cooldown = false;
+        lastScanned = null;
+      }, 2500);
+    });
+}
+
+const html5QrCode = new Html5Qrcode("reader");
+html5QrCode.start(
+  { facingMode: "environment" },
+  { fps: 10, qrbox: { width: 220, height: 220 } },
+  onScan,
+  () => {}
+).catch(err => {
+  document.getElementById('reader').innerHTML =
+    '<div style="padding:40px;text-align:center;color:#555;font-size:14px;">Разреши доступ к камере<br>и перезагрузи страницу</div>';
+});
+
+updateCounter();
+</script>
+</body>
+</html>
