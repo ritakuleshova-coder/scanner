@@ -234,6 +234,11 @@
     min-width: 40px;
     text-align: right;
   }
+
+  @keyframes flashFade {
+    0% { opacity: 0.9; }
+    100% { opacity: 0; }
+  }
 </style>
 </head>
 <body>
@@ -280,7 +285,7 @@ const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxk7LckJC6AcuexwtpbM
 let lastScanned = null;
 let cooldown = false;
 let checkedCount = 0;
-let totalCount = 200;
+let totalCount = 232;
 
 function updateCounter() {
   document.getElementById('counter').textContent = checkedCount + ' / ' + totalCount;
@@ -297,6 +302,15 @@ function setStatus(online) {
     dot.className = 'dot offline';
     txt.textContent = 'нет связи';
   }
+}
+
+function flashScreen(color) {
+  const flash = document.createElement('div');
+  flash.style.cssText =
+    'position:fixed;inset:0;z-index:998;background:' + color +
+    ';pointer-events:none;animation:flashFade 0.35s ease-out;';
+  document.body.appendChild(flash);
+  setTimeout(() => flash.remove(), 350);
 }
 
 function showResult(type, icon, name, sub) {
@@ -332,6 +346,7 @@ function onScan(decodedText) {
   const script = document.createElement('script');
   const timer = setTimeout(() => {
     setStatus(false);
+    flashScreen('#ef4444');
     showResult('error', '📡', 'Нет связи', 'Проверь интернет и попробуй ещё раз');
     delete window[callbackName];
     script.remove();
@@ -344,11 +359,14 @@ function onScan(decodedText) {
     if (data.status === 'ok') {
       checkedCount++;
       updateCounter();
+      flashScreen('#22c55e');
       const time = new Date().toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit'});
       showResult('success', '✅', data.name, 'Отмечен · ' + time);
     } else if (data.status === 'already') {
+      flashScreen('#facc15');
       showResult('warning', '⚠️', data.name, 'Уже был отмечен ранее');
     } else {
+      flashScreen('#ef4444');
       showResult('error', '❌', 'Гость не найден', 'Проверь бейджик');
     }
     delete window[callbackName];
